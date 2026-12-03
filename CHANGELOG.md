@@ -2,7 +2,7 @@
 
 - **回复下方的「摘要后带回」现在摘要整段侧边对话**，而不只是被点击的那条回复：客户端把全部
   轮次拼成带 `User:` / `Assistant:` 标签的记录，以 `kind: 'conversation'` 发给
-  `sidechat.summarize`，宿主改用「对整段对话做摘要」的提示词（`maxTokens` 提到 2048）。
+  `sidechat.summarize`，宿主改用「对整段对话做摘要」的提示词（`maxTokens` 提到 200K）。
   选中文字浮动菜单里的「摘要后带回」仍只摘要选中的文字。
 - **带回的摘要会标明来源**：客户端在 AI 摘要前加上一行粗体标题
   `Summary of side chat "<名称>":`（节选摘要为 `Summary of an excerpt from side chat "<名称>":`，

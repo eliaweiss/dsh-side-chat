@@ -1417,7 +1417,7 @@ function buildApi(ctx: Context, sideChats: Map<string, SidechatRecord>, getSetti
       provider,
       model,
       ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
-      maxTokens: conversation ? 2048 : 1024,
+      maxTokens: conversation ? 200_000 : 1024,
       messages: [{
         id: randomUUID(),
         role: 'user',
