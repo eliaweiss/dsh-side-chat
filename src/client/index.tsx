@@ -1229,7 +1229,7 @@ function BringBackMenu(props: {
   store: SidechatStore
   t: (key: SidechatLocaleKey) => string
   bringToMain: (text: string) => Promise<boolean>
-  summarizeBring: (text: string) => Promise<boolean>
+  summarizeBring: (text: string, kind?: 'text' | 'conversation') => Promise<boolean>
 }) {
   const [local, setLocal] = useState<SelectionAnchor | null>(null)
   const [summarizing, setSummarizing] = useState(false)
@@ -1580,13 +1580,33 @@ function SideQuestionCard(props: {
   )
 }
 
+/**
+ * The whole side-chat transcript as role-labelled plain text — what the
+ * per-reply "Summarize & insert" summarizes (the full discussion, not just the
+ * clicked reply). Reasoning, images and turn notices are left out.
+ */
+function transcriptText(messages: readonly SidechatMessage[]): string {
+  return messages
+    .map((message) => {
+      const text = message.blocks
+        .map((b) => (b.type === 'text' ? b.text : ''))
+        .filter((s) => s.trim() !== '')
+        .join('\n')
+        .trim()
+      if (text === '') return ''
+      return `${message.role === 'user' ? 'User' : 'Assistant'}:\n${text}`
+    })
+    .filter((s) => s !== '')
+    .join('\n\n')
+}
+
 /** The side-chat panel body. */
 function SidechatPanel(props: {
   store: SidechatStore
   t: (key: SidechatLocaleKey) => string
   formatDuration: (ms: number) => string
   bringToMain: (text: string) => Promise<boolean>
-  summarizeBring: (text: string) => Promise<boolean>
+  summarizeBring: (text: string, kind?: 'text' | 'conversation') => Promise<boolean>
   askSidechat: (text: string) => Promise<boolean>
   askSidechatNew: (text: string) => Promise<boolean>
   /** Render inside the built-in right sidebar's tab pane (no floating chrome). */
@@ -2346,7 +2366,7 @@ function SidechatPanel(props: {
                     disabled={summarizingIndex === index}
                     onClick={() => {
                       setSummarizingIndex(index)
-                      void props.summarizeBring(text).then((ok) => {
+                      void props.summarizeBring(transcriptText(panel.messages), 'conversation').then((ok) => {
                         setSummarizingIndex(null)
                         if (!ok) props.store.patch({ error: props.t('insert.summarizeFailed') })
                       })
@@ -2500,7 +2520,7 @@ function EmbeddedSidechatPanel(props: {
   t: (key: SidechatLocaleKey) => string
   formatDuration: (ms: number) => string
   bringToMain: (text: string) => Promise<boolean>
-  summarizeBring: (text: string) => Promise<boolean>
+  summarizeBring: (text: string, kind?: 'text' | 'conversation') => Promise<boolean>
   askSidechat: (text: string) => Promise<boolean>
   askSidechatNew: (text: string) => Promise<boolean>
 }) {
@@ -2539,7 +2559,7 @@ function SideChatShell(props: {
   t: (key: SidechatLocaleKey) => string
   formatDuration: (ms: number) => string
   bringToMain: (text: string) => Promise<boolean>
-  summarizeBring: (text: string) => Promise<boolean>
+  summarizeBring: (text: string, kind?: 'text' | 'conversation') => Promise<boolean>
   askSidechat: (text: string) => Promise<boolean>
   askSidechatNew: (text: string) => Promise<boolean>
 }) {
@@ -2823,19 +2843,32 @@ export function apply(ctx: Context): void {
   }
 
   /** Land text in the main conversation per the configured bring mode. */
-  const landText = async (text: string, summaryKey: SidechatLocaleKey): Promise<boolean> => {
+  const landText = async (text: string, summaryKey: SidechatLocaleKey, summaryLabel?: string): Promise<boolean> => {
     const mode = store.getSnapshot().prefs.bringMode
     if (mode === 'context') {
-      return injectBring(text, translate(activeLocale, summaryKey))
+      return injectBring(text, summaryLabel ?? translate(activeLocale, summaryKey))
     }
     return draftBring(text)
+  }
+
+  /** Display name of the active side chat (same label as the panel title), shortened for a header. */
+  const activeChatName = (): string => {
+    const snap = store.getSnapshot().panel
+    const live = snap.items.find((i) => i.childId === snap.activeChildId)
+    const past = snap.pastItems?.find((i) => i.childId === snap.activeChildId)
+    const title = chatTitle(live ? { ...live, preview: live.preview || past?.preview } : past, translate(activeLocale, 'panel.untitled'), snap.messages)
+    const flat = title.replace(/\s+/g, ' ').trim()
+    return flat.length > 80 ? `${flat.slice(0, 79)}…` : flat
   }
 
   /** Bring a reply back directly (routed through the configured mode). */
   const bringToMain = (text: string): Promise<boolean> => landText(text, 'insert.contextSummary')
 
-  /** Summarize text with the side chat's inherited model, then bring the summary back. */
-  const summarizeBring = async (text: string): Promise<boolean> => {
+  /**
+   * Summarize with the side chat's inherited model, then bring the summary back.
+   * `kind: 'conversation'` marks `text` as the whole role-labelled transcript.
+   */
+  const summarizeBring = async (text: string, kind: 'text' | 'conversation' = 'text'): Promise<boolean> => {
     const trimmed = text.trim()
     if (trimmed === '') return false
     const snap = store.getSnapshot().panel
@@ -2843,13 +2876,20 @@ export function apply(ctx: Context): void {
     const result = await api.summarize({
       parentSessionId: snap.parentSessionId,
       text: trimmed,
+      kind,
       ...(snap.provider !== '' ? { provider: snap.provider } : {}),
       ...(snap.model !== '' ? { model: snap.model } : {}),
       ...(snap.effort !== '' ? { reasoningEffort: snap.effort } : {}),
       locale: activeLocale,
     })
     if (!result.ok) return false
-    return landText(result.value.summary, 'insert.summarizeContextSummary')
+    // Label the AI summary in code so the main conversation always knows it is
+    // a side-chat summary, and of which side chat.
+    const name = activeChatName()
+    const header = translate(activeLocale, kind === 'conversation' ? 'insert.summaryHeaderChat' : 'insert.summaryHeaderExcerpt').replace('{name}', () => name)
+    const labelled = `**${header}**\n\n${result.value.summary}`
+    const contextLabel = translate(activeLocale, 'insert.summaryContextNamed').replace('{name}', () => name)
+    return landText(labelled, 'insert.summarizeContextSummary', contextLabel)
   }
 
   /** Ask a piece of text in the side chat (start a new one, or continue the active one). */

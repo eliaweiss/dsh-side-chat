@@ -107,7 +107,7 @@ export const api = {
     call<{ accepted: true }>('sidechat.selectModel', args),
   selectPermission: (args: { childId: string; presetName: string }) =>
     call<{ accepted: true }>('sidechat.selectPermission', args),
-  summarize: (args: { parentSessionId: string; text: string; provider?: string; model?: string; reasoningEffort?: string; locale?: string }) =>
+  summarize: (args: { parentSessionId: string; text: string; kind?: 'text' | 'conversation'; provider?: string; model?: string; reasoningEffort?: string; locale?: string }) =>
     call<{ summary: string }>('sidechat.summarize', args),
   inject: (args: { parentSessionId: string; text: string; summary?: string }) =>
     call<{ accepted: true }>('sidechat.inject', args),

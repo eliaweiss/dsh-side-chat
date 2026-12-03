@@ -289,8 +289,9 @@ conversation (**never sent**):
    then choose **"Insert directly"** (verbatim) or **"Summarize & insert"** (the
    side chat's inherited model summarizes it first) from the floating menu.
 2. **Bring the whole reply.** Each assistant reply has **"Insert directly"** and
-   **"Summarize & insert"** buttons under its text, for inserting the full reply
-   (or its summary) in one click.
+   **"Summarize & insert"** buttons under its text: "Insert directly" inserts that
+   full reply; "Summarize & insert" summarizes the **entire side-chat
+   conversation** (all turns, not just that reply) and inserts the summary.
 3. Per the **bring-back target** setting, the content is either **appended to
    the main composer draft** (edit before sending) or **injected as a collapsed
    context row** (source-tagged, not into the composer; the model sees it next

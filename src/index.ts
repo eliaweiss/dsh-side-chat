@@ -1383,11 +1383,17 @@ function buildApi(ctx: Context, sideChats: Map<string, SidechatRecord>, getSetti
     return { accepted: true }
   }
 
-  /** Summarize one piece of text with the side chat's (inherited) model. */
+  /**
+   * Summarize with the side chat's (inherited) model. `kind: 'conversation'`
+   * means `text` is the whole side-chat transcript (role-labelled turns), so
+   * the prompt asks for a summary of the full discussion rather than of one
+   * passage.
+   */
   const summarize = async (payload: unknown): Promise<{ summary: string }> => {
     const parentSessionId = requireString(payload, 'parentSessionId')
     const text = requireString(payload, 'text')
-    const record = payload as { provider?: unknown; model?: unknown; reasoningEffort?: unknown; locale?: unknown }
+    const record = payload as { kind?: unknown; provider?: unknown; model?: unknown; reasoningEffort?: unknown; locale?: unknown }
+    const conversation = record.kind === 'conversation'
 
     // Inherit the launching conversation's model unless the client supplied one.
     const inherited = parentRoute(parentOf(parentSessionId))
@@ -1399,15 +1405,19 @@ function buildApi(ctx: Context, sideChats: Map<string, SidechatRecord>, getSetti
     const reasoningEffort = typeof record.reasoningEffort === 'string' && record.reasoningEffort !== '' ? record.reasoningEffort : inherited.reasoningEffort
 
     const locale = typeof record.locale === 'string' && record.locale === 'en' ? 'en' : 'zh'
-    const prompt = locale === 'en'
-      ? `Summarize the following content concisely. Keep the key points and output only the summary:\n\n${text}`
-      : `请对以下内容做简明扼要的摘要，保留关键信息，只输出摘要本身：\n\n${text}`
+    const prompt = conversation
+      ? (locale === 'en'
+          ? `Below is the full transcript of a side conversation. Summarize the entire conversation concisely — what was asked, the key findings, conclusions and any decisions or open questions — covering all turns, not just the last reply. Output only the summary:\n\n${text}`
+          : `以下是一段侧边对话的完整记录。请对整段对话做简明扼要的摘要——涵盖提出的问题、关键结论、做出的决定以及尚未解决的问题——要覆盖全部轮次，而不仅是最后一条回复。只输出摘要本身：\n\n${text}`)
+      : (locale === 'en'
+          ? `Summarize the following content concisely. Keep the key points and output only the summary:\n\n${text}`
+          : `请对以下内容做简明扼要的摘要，保留关键信息，只输出摘要本身：\n\n${text}`)
 
     const chunks = ctx.llm.stream({
       provider,
       model,
       ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
-      maxTokens: 1024,
+      maxTokens: conversation ? 2048 : 1024,
       messages: [{
         id: randomUUID(),
         role: 'user',
