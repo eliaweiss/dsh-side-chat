@@ -1417,7 +1417,10 @@ function buildApi(ctx: Context, sideChats: Map<string, SidechatRecord>, getSetti
       provider,
       model,
       ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
-      maxTokens: conversation ? 200_000 : 1024,
+      // Whole-conversation summaries use the model's own default output limit:
+      // a fixed large value (e.g. 200K) exceeds every provider's output cap and
+      // the request is rejected.
+      ...(conversation ? {} : { maxTokens: 1024 }),
       messages: [{
         id: randomUUID(),
         role: 'user',
