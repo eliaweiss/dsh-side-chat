@@ -157,9 +157,9 @@ pnpm build          # 末尾依次跑 check-seed-exports 与 check-dsh-compat
   0.2.2-alpha.3 真实 web shell 的冻结模块表校验）全绿；floor 复验（切到 `0.2.1-rc.1` +
   `cordis@4.0.3` + `schemastery@3.18.3`）同样全绿（24 通过、1 条 0.2.2 专属用例按能力跳过），
   随后切回 0.2.2-alpha.3 复归。
-- 安装位置：`web` profile 以 `link:D:/code/DSH-side-chat` 链接；`desktop` profile 目前
-  未安装本插件（装它走 `dsh plugin --profile desktop add …`；桌面应用必须**先完全退出**，
-  CLI 才允许写 desktop profile）。
+- 安装位置：`desktop` profile（正在运行的桌面应用）以本地 tarball 安装：
+  `file:/Users/eliaweiss/work/dsh-plugin-builds/dsh-side-chat-plus-<version>.tgz`，
+  每次改动按「本地生效」一节重装。
 - **npm 上 `0.4.3` 及更早的版本在 0.2.1-rc.1 上装不上**（它们仍是 caret 形式的 peer）。
   `0.5.0` 是第一个声明 `>=0.2.1-rc.1` 的发布版，已发布且 `latest = 0.5.0`。排查「装不上」时先
   `npm view dsh-side-chat-plus@<版本> peerDependencies` 对一下，不要只看本仓库的
@@ -190,6 +190,14 @@ pnpm build          # 末尾依次跑 check-seed-exports 与 check-dsh-compat
   会返回 201 但元数据要过一段时间才刷新，别指望立刻见效。核对时直接查实时接口
   `https://registry.npmjs.org/-/package/dsh-side-chat-plus/dist-tags`（那里 `latest` 就是 `0.5.0`），
   不要用本机 `npm view`——它走镜像，会给你 `0.4.3` 的假象。
+
+## 本地生效（每次改动必做）
+
+每次改动都要装进正在运行的 desktop profile，按上级目录 `../AGENTS.md` 的规则：升
+`package.json` 与 `dsh.plugin.json` 的 version → `pnpm build` → `pnpm pack --pack-destination
+/Users/eliaweiss/work/dsh-plugin-builds` → `plugin_manager install_bundle` 安装新 tarball →
+核对 `~/.dsh/profiles/desktop/node_modules/dsh-side-chat-plus/lib/` 已含新代码 → 提示用户刷新页面。
+这与下面的「发布」不同：发布指 npm 发版，本地安装始终要做。
 
 ## 发布（唯一路径：git tag → `publish.yml`）
 
